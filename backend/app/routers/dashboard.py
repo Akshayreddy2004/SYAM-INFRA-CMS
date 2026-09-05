@@ -11,10 +11,20 @@ def get_dashboard_stats(db: Session = Depends(deps.get_db), current_user: models
     active_projects = db.query(models.Project).filter(models.Project.is_deleted == False, models.Project.status == "Ongoing").count()
     completed_projects = db.query(models.Project).filter(models.Project.is_deleted == False, models.Project.status == "Completed").count()
     
-    total_revenue_query = db.query(func.sum(models.PaymentSchedule.amount_received)).filter(models.PaymentSchedule.is_deleted == False).scalar()
+    total_revenue_query = db.query(func.sum(models.PaymentSchedule.amount_received)).join(
+        models.Project, models.PaymentSchedule.project_id == models.Project.id
+    ).filter(
+        models.PaymentSchedule.is_deleted == False,
+        models.Project.is_deleted == False,
+    ).scalar()
     total_revenue = total_revenue_query if total_revenue_query else 0.0
     
-    total_expenses_query = db.query(func.sum(models.Expense.amount)).filter(models.Expense.is_deleted == False).scalar()
+    total_expenses_query = db.query(func.sum(models.Expense.amount)).join(
+        models.Project, models.Expense.project_id == models.Project.id
+    ).filter(
+        models.Expense.is_deleted == False,
+        models.Project.is_deleted == False,
+    ).scalar()
     total_expenses = total_expenses_query if total_expenses_query else 0.0
     
     total_project_value_query = db.query(func.sum(models.Project.value)).filter(models.Project.is_deleted == False).scalar()
@@ -52,7 +62,13 @@ def get_dashboard_stats(db: Session = Depends(deps.get_db), current_user: models
         monthly_data[key]["revenue"] = 0
         monthly_data[key]["expenses"] = 0
 
-    all_payments = db.query(models.PaymentSchedule).filter(models.PaymentSchedule.is_deleted == False, models.PaymentSchedule.status != "Pending").all()
+    all_payments = db.query(models.PaymentSchedule).join(
+        models.Project, models.PaymentSchedule.project_id == models.Project.id
+    ).filter(
+        models.PaymentSchedule.is_deleted == False,
+        models.PaymentSchedule.status != "Pending",
+        models.Project.is_deleted == False,
+    ).all()
     for p in all_payments:
         if p.history:
             for h in p.history:
@@ -68,7 +84,12 @@ def get_dashboard_stats(db: Session = Depends(deps.get_db), current_user: models
                 if key in monthly_data:
                     monthly_data[key]["revenue"] += p.amount_received
 
-    all_expenses = db.query(models.Expense).filter(models.Expense.is_deleted == False).all()
+    all_expenses = db.query(models.Expense).join(
+        models.Project, models.Expense.project_id == models.Project.id
+    ).filter(
+        models.Expense.is_deleted == False,
+        models.Project.is_deleted == False,
+    ).all()
     for e in all_expenses:
         if e.date:
             key = e.date.strftime("%Y-%m")
