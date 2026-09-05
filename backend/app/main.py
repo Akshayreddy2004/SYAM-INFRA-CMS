@@ -1,11 +1,13 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .database import engine, Base, SessionLocal
+from .database import engine, local_engine, Base, SessionLocal
 from . import models, auth
 from .routers import auth as auth_router, projects, dashboard, payments, expenses, documents, reports, progress, users, invoices, materials, backup
 
 # Create tables
 Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=local_engine)
 
 app = FastAPI(title="SYAM INFRA Management System API")
 
@@ -33,8 +35,9 @@ app.include_router(backup.router)
 def create_admin_user():
     db = SessionLocal()
     admin = db.query(models.User).filter(models.User.username == "admin").first()
-    if not admin:
-        hashed_password = auth.get_password_hash("admin123")
+    initial_password = os.getenv("INITIAL_ADMIN_PASSWORD")
+    if not admin and initial_password:
+        hashed_password = auth.get_password_hash(initial_password)
         new_admin = models.User(username="admin", hashed_password=hashed_password)
         db.add(new_admin)
         db.commit()
