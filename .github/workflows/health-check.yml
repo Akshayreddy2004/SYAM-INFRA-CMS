@@ -1,0 +1,43 @@
+name: CMS availability check
+
+on:
+  schedule:
+    # Four database checks per day, away from the busy start of the hour.
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/health-check.yml'
+
+permissions: {}
+
+concurrency:
+  group: cms-health-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check API and database, allowing time for a cold start
+        shell: bash
+        run: |
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          curl --fail --silent --show-error \
+            --connect-timeout 15 --max-time 90 \
+            --retry 3 --retry-all-errors --retry-delay 20 --retry-max-time 360 \
+            --output "$response_file" \
+            https://syam-infra-cms-0pc3.onrender.com/api/health
+          python3 - "$response_file" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as response:
+              result = json.load(response)
+          if result != {"status": "ok"}:
+              raise SystemExit("Unexpected health response")
+          print("API and database are reachable.")
+          PY

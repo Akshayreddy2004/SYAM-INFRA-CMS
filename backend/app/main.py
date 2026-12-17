@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, local_engine, Base, SessionLocal
 from . import models, auth
+from .routers import health
 from .routers import auth as auth_router, projects, dashboard, payments, expenses, documents, reports, progress, users, invoices, materials, backup
 
 # Create tables
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router.router)
+app.include_router(health.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
 app.include_router(payments.router)
