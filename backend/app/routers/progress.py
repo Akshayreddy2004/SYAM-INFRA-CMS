@@ -19,6 +19,9 @@ def add_progress_stage(progress: schemas.ProjectProgressCreate, db: Session = De
     if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
 
+    if db.query(models.WorkCategory).filter_by(project_id=progress.project_id).first():
+        raise HTTPException(status_code=409, detail="Update individual work categories for this project")
+
     # Calculate new percentage
     new_percentage = db_project.progress_percentage + progress.percentage_update
     if new_percentage > 100:

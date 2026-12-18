@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../utils/api';
-import { Download, File as FileIcon } from 'lucide-react';
+import { Download, Eye, File as FileIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const DocumentsTab = ({ projectId }) => {
@@ -49,10 +49,26 @@ const DocumentsTab = ({ projectId }) => {
     }
   };
 
-  const handleDownload = (docId) => {
-    // In a real app with auth, you might need to handle this differently
-    // For now, open in new tab or download directly using the API base URL
-    window.open(`${api.defaults.baseURL}/documents/download/${docId}`, '_blank');
+  const handleDownload = async (doc, preview = false) => {
+    const previewWindow = preview ? window.open('', '_blank') : null;
+    try {
+      const res = await api.get(`/documents/download/${doc.id}?inline=${preview}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      if (previewWindow) {
+        previewWindow.opener = null;
+        previewWindow.location.href = url;
+      } else {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        const extension = doc.file_path.split('.').pop();
+        anchor.download = doc.name.toLowerCase().endsWith(`.${extension}`) ? doc.name : `${doc.name}.${extension}`;
+        anchor.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      previewWindow?.close();
+      toast.error('Unable to open document. Please try again.');
+    }
   };
 
   return (
@@ -76,7 +92,8 @@ const DocumentsTab = ({ projectId }) => {
                 </p>
               </div>
             </div>
-            <button className="btn btn-secondary" style={{ padding: '0.5rem' }} onClick={() => handleDownload(doc.id)} title="Download">
+            {doc.file_path.toLowerCase().endsWith('.pdf') && <button className="btn btn-secondary" style={{ padding: '0.5rem' }} onClick={() => handleDownload(doc, true)} title="View quotation" aria-label={`View ${doc.name}`}><Eye size={16} /></button>}
+            <button className="btn btn-secondary" style={{ padding: '0.5rem' }} onClick={() => handleDownload(doc)} title="Download" aria-label={`Download ${doc.name}`}>
               <Download size={16} />
             </button>
           </div>
@@ -110,6 +127,7 @@ const DocumentsTab = ({ projectId }) => {
               </div>
               <div className="input-group">
                 <label>File *</label>
+                <small>PDF, Word, Excel or images, up to 5 MB. Saved with your project in the cloud database.</small>
                 <input 
                   type="file" 
                   className="input" 

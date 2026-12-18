@@ -2,14 +2,28 @@ import { useState, useEffect } from 'react';
 import api from '../utils/api';
 import { Activity } from 'lucide-react';
 import toast from 'react-hot-toast';
+import WorkTracking from './WorkTracking';
 
 const ProgressTab = ({ project, onProgressUpdate }) => {
   const [history, setHistory] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({ stage_name: '', percentage_update: '', notes: '' });
+  const [categories, setCategories] = useState(null);
+  const [categoryError, setCategoryError] = useState(false);
+
+  const fetchCategories = async () => {
+    setCategoryError(false);
+    try {
+      const res = await api.get(`/work/project/${project.id}`);
+      setCategories(res.data);
+    } catch {
+      setCategoryError(true);
+    }
+  };
 
   useEffect(() => {
     fetchHistory();
+    fetchCategories();
   }, [project.id]);
 
   const fetchHistory = async () => {
@@ -39,6 +53,10 @@ const ProgressTab = ({ project, onProgressUpdate }) => {
       toast.error('Failed to add progress stage.');
     }
   };
+
+  if (categoryError) return <div className="card">Unable to load work categories. <button className="btn btn-secondary" onClick={fetchCategories}>Retry</button></div>;
+  if (categories === null) return <p>Loading work progress…</p>;
+  if (categories.length) return <WorkTracking project={project} categories={categories} onUpdated={() => { fetchCategories(); onProgressUpdate(); }} />;
 
   return (
     <div>

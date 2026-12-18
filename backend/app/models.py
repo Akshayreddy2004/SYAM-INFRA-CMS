@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Date, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Date, Boolean, Text, UniqueConstraint, CheckConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from .database import Base
@@ -105,6 +105,45 @@ class ProjectProgress(Base):
     update_date = Column(DateTime, default=datetime.utcnow)
     
     project = relationship("Project", back_populates="progress_updates")
+
+
+class DocumentFile(Base):
+    """Durable file contents, included in database backups and local mirrors."""
+    __tablename__ = "document_files"
+    document_id = Column(Integer, ForeignKey("documents.id"), primary_key=True)
+    filename = Column(String, nullable=False)
+    content_type = Column(String, nullable=False)
+    content_base64 = Column(Text, nullable=False)
+    sha256 = Column(String, nullable=False)
+
+
+class WorkCategory(Base):
+    __tablename__ = "work_categories"
+    __table_args__ = (
+        UniqueConstraint("project_id", "name"),
+        CheckConstraint("completion >= 0 AND completion <= 100"),
+        CheckConstraint("quoted_amount > 0"),
+    )
+    id = Column(Integer, primary_key=True)
+    project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    quoted_amount = Column(Float, nullable=False)
+    specifications = Column(Text, default="", nullable=False)
+    payment_breakdown = Column(Text, default="{}", nullable=False)
+    completion = Column(Integer, default=0, nullable=False)
+    notes = Column(Text, default="", nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class WorkCategoryUpdate(Base):
+    __tablename__ = "work_category_updates"
+    id = Column(Integer, primary_key=True)
+    category_id = Column(Integer, ForeignKey("work_categories.id"), nullable=False, index=True)
+    previous_completion = Column(Integer, nullable=False)
+    completion = Column(Integer, nullable=False)
+    notes = Column(Text, nullable=False, default="")
+    updated_by = Column(String, nullable=False)
+    update_date = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 class Invoice(Base):
     __tablename__ = "invoices"

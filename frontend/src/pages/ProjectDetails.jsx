@@ -372,13 +372,7 @@ const ProjectDetails = () => {
         {activeTab === 'progress' && (
           <ProgressTab 
             project={project} 
-            onProgressUpdate={(addedPercentage) => {
-              setProject({
-                ...project, 
-                progress_percentage: Math.min(100, project.progress_percentage + addedPercentage),
-                status: project.progress_percentage + addedPercentage >= 100 ? 'Completed' : project.status
-              })
-            }} 
+            onProgressUpdate={fetchProject}
           />
         )}
         
